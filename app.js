@@ -12,8 +12,13 @@ let graficaProductos = null;
 let graficaFechas = null;
 
 // Colores de la panadería para las gráficas
-const COLOR_CAFE = "#6f4630";
-const COLOR_CARAMELO = "#c8875a";
+const COLOR_ROSA = "#d9a5a8";    // barras: ingresos por producto
+const COLOR_AZUL = "#8fa8cf";    // línea: ingresos por día
+const COLOR_TEXTO = "#5f7356";   // textos de los ejes
+
+// Letra y color de texto para todas las gráficas
+Chart.defaults.font.family = "Nunito, sans-serif";
+Chart.defaults.color = COLOR_TEXTO;
 
 
 // Muestra un aviso pequeño en la esquina (compra hecha, error, etc.)
@@ -194,7 +199,7 @@ function dibujarGraficaProductos(datos) {
             datasets: [{
                 label: "Ingresos ($)",
                 data: datos.map(d => d.monto_total),
-                backgroundColor: COLOR_CARAMELO,
+                backgroundColor: COLOR_ROSA,
                 borderRadius: 6
             }]
         },
@@ -231,9 +236,9 @@ function dibujarGraficaFechas(datos) {
             datasets: [{
                 label: "Ingresos del día ($)",
                 data: datos.map(d => d.monto_total),
-                borderColor: COLOR_CAFE,
-                backgroundColor: "rgba(200, 135, 90, 0.2)",
-                pointBackgroundColor: COLOR_CAFE,
+                borderColor: COLOR_AZUL,
+                backgroundColor: "rgba(143, 168, 207, 0.2)",
+                pointBackgroundColor: COLOR_AZUL,
                 fill: true,
                 tension: 0.3
             }]

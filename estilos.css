@@ -1,12 +1,16 @@
-/* Paleta de Caroline's Bakery */
+/* Paleta de Caroline's Bakery: tonos pastel fríos */
 :root {
-    --espresso: #3b2418;
-    --cafe: #6f4630;
-    --caramelo: #c8875a;
-    --latte: #ead9c6;
-    --crema: #fbf6ef;
-    --texto: #2e211a;
-    --texto-suave: #7a6658;
+    --salvia-oscuro: #5f7356;   /* encabezado, botón Guardar, textos de títulos */
+    --salvia: #9db08c;          /* acentos y existencias suficientes */
+    --salvia-claro: #e6ecdf;    /* encabezado de la tabla */
+    --rosa: #d9a5a8;            /* rosa empolvado: botón Comprar, barras */
+    --rosa-oscuro: #b5767c;     /* existencias bajas, detalles */
+    --rosa-claro: #f6e6e6;
+    --azul: #8fa8cf;            /* azul peonía: línea de la gráfica */
+    --azul-claro: #e4ebf5;
+    --crema: #faf8f4;           /* fondo de la página */
+    --texto: #3c4639;
+    --texto-suave: #7d8678;
 }
 
 body {
@@ -17,71 +21,87 @@ body {
 
 /* Encabezado */
 .encabezado {
-    background: linear-gradient(120deg, var(--espresso), var(--cafe));
-    color: var(--crema);
-    padding: 1.6rem 0;
-    border-bottom: 5px solid var(--caramelo);
+    background: linear-gradient(120deg, var(--salvia-oscuro), #7d9170);
+    color: #fff;
+    padding: 1.2rem 0;
+    border-bottom: 5px solid var(--rosa);
+}
+
+.logo {
+    height: 72px;
+    width: 72px;
 }
 
 .marca {
-    font-family: "Playfair Display", Georgia, serif;
-    font-size: 2.2rem;
+    font-family: "Lavishly Yours", cursive;
+    font-size: 3.2rem;
+    font-weight: 400;
+    line-height: 1.1;
 }
 
 .lema {
-    color: var(--latte);
+    font-family: "Pompiere", sans-serif;
+    font-size: 1.25rem;
+    letter-spacing: 0.04em;
+    color: var(--salvia-claro);
 }
 
 .etiqueta-dashboard {
-    background-color: var(--caramelo);
-    color: var(--espresso);
-    font-size: 0.85rem;
-    padding: 0.5rem 0.8rem;
+    background-color: var(--rosa-claro);
+    color: var(--rosa-oscuro);
+    font-family: "Pompiere", sans-serif;
+    font-size: 1.05rem;
+    font-weight: 400;
+    letter-spacing: 0.05em;
+    padding: 0.45rem 0.9rem;
 }
 
 /* Tarjetas generales */
 .tarjeta {
-    border: 1px solid var(--latte);
-    border-radius: 14px;
-    box-shadow: 0 2px 8px rgba(59, 36, 24, 0.06);
+    border: 1px solid var(--salvia-claro);
+    border-radius: 16px;
+    box-shadow: 0 2px 10px rgba(95, 115, 86, 0.08);
 }
 
 .tarjeta .card-header {
     background-color: #fff;
-    border-bottom: 1px solid var(--latte);
-    font-family: "Playfair Display", Georgia, serif;
-    font-weight: 700;
-    color: var(--espresso);
-    border-radius: 14px 14px 0 0;
+    border-bottom: 1px solid var(--salvia-claro);
+    font-family: "Viaoda Libre", Georgia, serif;
+    font-size: 1.25rem;
+    color: var(--salvia-oscuro);
+    border-radius: 16px 16px 0 0;
 }
 
-/* Tarjetas de KPIs */
+/* Tarjetas de KPIs: cada una con su color de la paleta */
 .kpi {
     border: none;
-    border-radius: 14px;
+    border-radius: 16px;
     background-color: #fff;
-    border-left: 6px solid var(--caramelo);
-    box-shadow: 0 2px 8px rgba(59, 36, 24, 0.06);
+    border-top: 6px solid var(--salvia);
+    box-shadow: 0 2px 10px rgba(95, 115, 86, 0.08);
 }
 
+.row > div:nth-child(2) > .kpi { border-top-color: var(--azul); }
+.row > div:nth-child(3) > .kpi { border-top-color: var(--rosa); }
+
 .kpi-titulo {
+    font-family: "Pompiere", sans-serif;
     color: var(--texto-suave);
-    font-size: 0.85rem;
-    font-weight: 600;
+    font-size: 1.15rem;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
-    letter-spacing: 0.04em;
-    margin-bottom: 0.3rem;
+    margin-bottom: 0.2rem;
 }
 
 .kpi-valor {
-    font-size: 1.7rem;
-    font-weight: 700;
-    color: var(--espresso);
+    font-family: "Viaoda Libre", Georgia, serif;
+    font-size: 2rem;
+    color: var(--salvia-oscuro);
     margin-bottom: 0;
 }
 
 .kpi-texto {
-    font-size: 1.3rem;
+    font-size: 1.5rem;
 }
 
 .kpi-detalle {
@@ -90,17 +110,16 @@ body {
 }
 
 .kpi-estrella {
-    background-color: var(--espresso);
-    border-left-color: var(--caramelo);
+    background-color: var(--rosa-claro);
+    border-top-color: var(--rosa-oscuro);
 }
 
-.kpi-estrella .kpi-titulo,
-.kpi-estrella .kpi-detalle {
-    color: var(--latte);
+.kpi-estrella .kpi-titulo {
+    color: var(--rosa-oscuro);
 }
 
 .kpi-estrella .kpi-valor {
-    color: #fff;
+    color: #8e5157;
 }
 
 /* Gráficas */
@@ -111,57 +130,67 @@ body {
 
 /* Tabla */
 .table thead th {
-    background-color: var(--latte);
-    color: var(--espresso);
-    font-weight: 700;
+    background-color: var(--salvia-claro);
+    color: var(--salvia-oscuro);
+    font-family: "Viaoda Libre", Georgia, serif;
+    font-weight: 400;
+    font-size: 1.05rem;
 }
 
 .precio {
-    color: var(--cafe);
+    color: var(--salvia-oscuro);
     font-weight: 700;
 }
 
 .contador {
-    background-color: var(--cafe);
+    background-color: var(--azul);
+    font-family: "Nunito", sans-serif;
 }
 
 .stock-bajo {
-    background-color: #b3412b;
+    background-color: var(--rosa-oscuro);
 }
 
 .stock-ok {
-    background-color: #5b7a3a;
+    background-color: var(--salvia);
+    color: #2f3a2b;
 }
 
 /* Botones */
 .btn-cafe {
-    background-color: var(--cafe);
-    border-color: var(--cafe);
+    background-color: var(--salvia-oscuro);
+    border-color: var(--salvia-oscuro);
     color: #fff;
     font-weight: 700;
 }
 
 .btn-cafe:hover {
-    background-color: var(--espresso);
-    border-color: var(--espresso);
+    background-color: #4d5e45;
+    border-color: #4d5e45;
     color: #fff;
 }
 
 .btn-comprar {
-    background-color: var(--caramelo);
-    border-color: var(--caramelo);
-    color: var(--espresso);
+    background-color: var(--rosa);
+    border-color: var(--rosa);
+    color: #4a2f31;
     font-weight: 700;
 }
 
 .btn-comprar:hover {
-    background-color: #b5764b;
+    background-color: var(--rosa-oscuro);
+    border-color: var(--rosa-oscuro);
     color: #fff;
 }
 
+.form-label {
+    color: var(--salvia-oscuro);
+    font-weight: 600;
+}
+
 .form-control:focus {
-    border-color: var(--caramelo);
-    box-shadow: 0 0 0 0.2rem rgba(200, 135, 90, 0.25);
+    border-color: var(--azul);
+    box-shadow: 0 0 0 0.2rem rgba(143, 168, 207, 0.3);
 }
 
 /* Aviso flotante */
@@ -170,11 +199,11 @@ body {
     bottom: 20px;
     right: 20px;
     padding: 0.8rem 1.2rem;
-    border-radius: 10px;
-    background-color: var(--espresso);
+    border-radius: 12px;
+    background-color: var(--salvia-oscuro);
     color: #fff;
     font-weight: 600;
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15);
     opacity: 0;
     transform: translateY(10px);
     transition: opacity 0.25s, transform 0.25s;
@@ -188,11 +217,44 @@ body {
 }
 
 .aviso.error {
-    background-color: #b3412b;
+    background-color: var(--rosa-oscuro);
 }
 
 .enlace-github {
-    color: var(--cafe);
+    color: var(--salvia-oscuro);
+    font-family: "Pompiere", sans-serif;
+    font-size: 1.2rem;
     text-decoration: none;
-    font-weight: 600;
+}
+
+/* Viaoda Libre trae letras unidas decorativas (como "ct"); las desactivamos */
+.tarjeta .card-header,
+.kpi-valor,
+.table thead th {
+    font-variant-ligatures: none;
+    font-feature-settings: "liga" 0, "dlig" 0;
+}
+
+/* Botón Eliminar en rosa oscuro en lugar del rojo de Bootstrap */
+.btn-outline-danger {
+    color: var(--rosa-oscuro);
+    border-color: var(--rosa-oscuro);
+}
+
+.btn-outline-danger:hover {
+    background-color: var(--rosa-oscuro);
+    border-color: var(--rosa-oscuro);
+    color: #fff;
+}
+
+/* Celulares: título y logo más pequeños */
+@media (max-width: 576px) {
+    .marca {
+        font-size: 2.3rem;
+    }
+
+    .logo {
+        height: 54px;
+        width: 54px;
+    }
 }
