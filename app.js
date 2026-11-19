@@ -1,9 +1,34 @@
 const API_URL = "http://127.0.0.1:8000/productos";
+const DASHBOARD_URL = "http://127.0.0.1:8000/dashboard";
 
 // Selección de Elementos del DOM
 const formProducto = document.getElementById("formProducto");
 const tablaProductos = document.getElementById("tablaProductos");
 const totalProductos = document.getElementById("totalProductos");
+
+// Aquí guardamos las gráficas de Chart.js para poder destruirlas
+// antes de volver a dibujarlas (si no, se encima una sobre otra).
+let graficaProductos = null;
+let graficaFechas = null;
+
+// Colores de la panadería para las gráficas
+const COLOR_CAFE = "#6f4630";
+const COLOR_CARAMELO = "#c8875a";
+
+
+// Muestra un aviso pequeño en la esquina (compra hecha, error, etc.)
+function mostrarAviso(mensaje, esError = false) {
+    const aviso = document.getElementById("aviso");
+    aviso.textContent = mensaje;
+    aviso.classList.toggle("error", esError);
+    aviso.classList.add("visible");
+    setTimeout(() => aviso.classList.remove("visible"), 2500);
+}
+
+// Formato de dinero: 1234.5 -> $1,234.50
+function formatoDinero(valor) {
+    return "$" + Number(valor).toLocaleString("es-MX", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
 
 
 // 1. Función para Cargar Productos (GET)
@@ -19,28 +44,29 @@ async function cargarProductos() {
             tablaProductos.innerHTML = `
                 <tr>
                     <td colspan="5" class="text-center text-muted py-4">
-                        No hay productos registrados en la tiendita.
+                        No hay productos registrados en la panadería.
                     </td>
                 </tr>`;
             return;
         }
-
-        
 
         productos.forEach(p => {
             const fila = document.createElement("tr");
             fila.innerHTML = `
                 <td class="fw-bold text-secondary">#${p.id}</td>
                 <td>${p.nombre}</td>
-                <td class="text-success fw-bold">$${p.precio}</td>
+                <td class="precio">${formatoDinero(p.precio)}</td>
                 <td>
-                    <span class="badge ${p.cantidad < 10 ? 'bg-danger' : 'bg-success'}">
+                    <span class="badge ${p.cantidad < 10 ? 'stock-bajo' : 'stock-ok'}">
                         ${p.cantidad} unidades
                     </span>
                 </td>
-                <td class="text-end">
-                    <button class="btn btn-outline-danger btn-sm" onclick="eliminarProducto(${p.id})">
-                        <i class="bi bi-trash"></i> Eliminar
+                <td class="text-end text-nowrap">
+                    <button class="btn btn-comprar btn-sm me-1" onclick="comprarProducto(${p.id})" ${p.cantidad <= 0 ? "disabled" : ""}>
+                        Comprar
+                    </button>
+                    <button class="btn btn-outline-danger btn-sm" onclick="eliminarProducto(${p.id}, '${p.nombre}')">
+                        Eliminar
                     </button>
                 </td>
             `;
@@ -49,9 +75,12 @@ async function cargarProductos() {
 
     } catch (error) {
         console.error("Error al cargar productos:", error);
+        mostrarAviso("No se pudo conectar con la API", true);
     }
 }
 
+
+// 2. Función para Agregar Producto (POST)
 async function agregarProducto(event){
     event.preventDefault();
 
@@ -63,26 +92,55 @@ async function agregarProducto(event){
     try {
         const respuesta = await fetch(API_URL, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(nuevoContenido)});
 
-        if(respuesta){
+        if(respuesta.ok){
             formProducto.reset();
             await cargarProductos();
+            mostrarAviso(`${nombre} se agregó al menú`);
         }else{
-            console.error("Hubo algo malo al guardar")
+            mostrarAviso("Hubo un problema al guardar el producto", true);
         }
     } catch (error) {
         console.log(error)
     }
 }
 
-async function eliminarProducto(id_producto){
+
+// 3. Función para Comprar Producto (POST /productos/{id})
+// Al comprar se actualizan la tabla, los KPIs y las gráficas.
+async function comprarProducto(id_producto){
+    try {
+        const respuesta = await fetch(API_URL + "/" + id_producto, {method: "POST"});
+        const datos = await respuesta.json();
+
+        if(respuesta.ok){
+            mostrarAviso("¡Compra registrada!");
+        }else{
+            // Por ejemplo: 400 "No hay stock de ese producto"
+            mostrarAviso(datos.detail, true);
+        }
+
+        await cargarProductos();
+        await cargarDashboard();
+    } catch (error) {
+        console.log(error)
+    }
+}
+
+
+// 4. Función para Eliminar Producto (DELETE /productos/{id})
+async function eliminarProducto(id_producto, nombre){
+    if(!confirm(`¿Seguro que quieres eliminar "${nombre}" del menú?`)){
+        return;
+    }
 
     try {
-        const respuesta = await fetch("http://127.0.0.1:8000/productos/"+id_producto, {method: "DELETE", headers: {"Content-Type": "application/json"}});
+        const respuesta = await fetch(API_URL + "/" + id_producto, {method: "DELETE"});
 
-        if(respuesta){
+        if(respuesta.ok){
+            mostrarAviso(`${nombre} se eliminó del menú`);
             await cargarProductos();
         }else{
-            console.error("Hubo algo malo al eliminar")
+            mostrarAviso("Hubo un problema al eliminar el producto", true);
         }
     } catch (error) {
         console.log(error)
@@ -90,9 +148,118 @@ async function eliminarProducto(id_producto){
 }
 
 
+// 5. Dashboard: KPIs y gráficas (datos calculados con Pandas en la API)
+async function cargarDashboard() {
+    try {
+        // Pedimos los tres endpoints al mismo tiempo
+        const [resKpis, resProductos, resFechas] = await Promise.all([
+            fetch(DASHBOARD_URL + "/kpis"),
+            fetch(DASHBOARD_URL + "/ventas-por-producto"),
+            fetch(DASHBOARD_URL + "/ventas-por-fecha")
+        ]);
 
-// Cargar catálogo al abrir la página
-document.addEventListener("DOMContentLoaded", cargarProductos);
+        const kpis = await resKpis.json();
+        const ventasPorProducto = await resProductos.json();
+        const ventasPorFecha = await resFechas.json();
+
+        mostrarKpis(kpis);
+        dibujarGraficaProductos(ventasPorProducto);
+        dibujarGraficaFechas(ventasPorFecha);
+    } catch (error) {
+        console.error("Error al cargar el dashboard:", error);
+    }
+}
+
+function mostrarKpis(kpis) {
+    document.getElementById("kpiIngresos").textContent = formatoDinero(kpis.ingresos_totales);
+    document.getElementById("kpiTransacciones").textContent = kpis.total_transacciones;
+    document.getElementById("kpiTicket").textContent = formatoDinero(kpis.ticket_promedio);
+    document.getElementById("kpiEstrella").textContent = kpis.producto_estrella;
+    document.getElementById("kpiEstrellaUnidades").textContent =
+        kpis.unidades_producto_estrella > 0 ? `${kpis.unidades_producto_estrella} unidades vendidas` : "";
+}
+
+// Gráfica de barras: ingresos por producto
+function dibujarGraficaProductos(datos) {
+    // Destruimos la gráfica anterior antes de dibujar la nueva
+    if (graficaProductos) {
+        graficaProductos.destroy();
+    }
+
+    const contexto = document.getElementById("graficaProductos");
+    graficaProductos = new Chart(contexto, {
+        type: "bar",
+        data: {
+            labels: datos.map(d => d.producto),
+            datasets: [{
+                label: "Ingresos ($)",
+                data: datos.map(d => d.monto_total),
+                backgroundColor: COLOR_CARAMELO,
+                borderRadius: 6
+            }]
+        },
+        options: {
+            indexAxis: "y",   // barras horizontales para que se lean los nombres
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    callbacks: {
+                        label: (item) => `${formatoDinero(item.raw)} · ${datos[item.dataIndex].cantidad} unidades`
+                    }
+                }
+            },
+            scales: {
+                x: { ticks: { callback: (valor) => "$" + valor } }
+            }
+        }
+    });
+}
+
+// Gráfica de líneas: ingresos por día
+function dibujarGraficaFechas(datos) {
+    if (graficaFechas) {
+        graficaFechas.destroy();
+    }
+
+    const contexto = document.getElementById("graficaFechas");
+    graficaFechas = new Chart(contexto, {
+        type: "line",
+        data: {
+            labels: datos.map(d => d.dia),
+            datasets: [{
+                label: "Ingresos del día ($)",
+                data: datos.map(d => d.monto_total),
+                borderColor: COLOR_CAFE,
+                backgroundColor: "rgba(200, 135, 90, 0.2)",
+                pointBackgroundColor: COLOR_CAFE,
+                fill: true,
+                tension: 0.3
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    callbacks: { label: (item) => formatoDinero(item.raw) }
+                }
+            },
+            scales: {
+                y: { beginAtZero: true, ticks: { callback: (valor) => "$" + valor } }
+            }
+        }
+    });
+}
+
+
+// Cargar catálogo y dashboard al abrir la página
+document.addEventListener("DOMContentLoaded", () => {
+    cargarProductos();
+    cargarDashboard();
+});
 
 
 // Agregamos el evento para que se abre la función al dar clic en guardar producto

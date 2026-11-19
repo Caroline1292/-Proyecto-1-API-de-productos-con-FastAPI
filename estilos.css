@@ -1,0 +1,198 @@
+/* Paleta de Caroline's Bakery */
+:root {
+    --espresso: #3b2418;
+    --cafe: #6f4630;
+    --caramelo: #c8875a;
+    --latte: #ead9c6;
+    --crema: #fbf6ef;
+    --texto: #2e211a;
+    --texto-suave: #7a6658;
+}
+
+body {
+    background-color: var(--crema);
+    color: var(--texto);
+    font-family: "Nunito", system-ui, sans-serif;
+}
+
+/* Encabezado */
+.encabezado {
+    background: linear-gradient(120deg, var(--espresso), var(--cafe));
+    color: var(--crema);
+    padding: 1.6rem 0;
+    border-bottom: 5px solid var(--caramelo);
+}
+
+.marca {
+    font-family: "Playfair Display", Georgia, serif;
+    font-size: 2.2rem;
+}
+
+.lema {
+    color: var(--latte);
+}
+
+.etiqueta-dashboard {
+    background-color: var(--caramelo);
+    color: var(--espresso);
+    font-size: 0.85rem;
+    padding: 0.5rem 0.8rem;
+}
+
+/* Tarjetas generales */
+.tarjeta {
+    border: 1px solid var(--latte);
+    border-radius: 14px;
+    box-shadow: 0 2px 8px rgba(59, 36, 24, 0.06);
+}
+
+.tarjeta .card-header {
+    background-color: #fff;
+    border-bottom: 1px solid var(--latte);
+    font-family: "Playfair Display", Georgia, serif;
+    font-weight: 700;
+    color: var(--espresso);
+    border-radius: 14px 14px 0 0;
+}
+
+/* Tarjetas de KPIs */
+.kpi {
+    border: none;
+    border-radius: 14px;
+    background-color: #fff;
+    border-left: 6px solid var(--caramelo);
+    box-shadow: 0 2px 8px rgba(59, 36, 24, 0.06);
+}
+
+.kpi-titulo {
+    color: var(--texto-suave);
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    margin-bottom: 0.3rem;
+}
+
+.kpi-valor {
+    font-size: 1.7rem;
+    font-weight: 700;
+    color: var(--espresso);
+    margin-bottom: 0;
+}
+
+.kpi-texto {
+    font-size: 1.3rem;
+}
+
+.kpi-detalle {
+    color: var(--texto-suave);
+    font-size: 0.85rem;
+}
+
+.kpi-estrella {
+    background-color: var(--espresso);
+    border-left-color: var(--caramelo);
+}
+
+.kpi-estrella .kpi-titulo,
+.kpi-estrella .kpi-detalle {
+    color: var(--latte);
+}
+
+.kpi-estrella .kpi-valor {
+    color: #fff;
+}
+
+/* Gráficas */
+.contenedor-grafica {
+    position: relative;
+    height: 300px;
+}
+
+/* Tabla */
+.table thead th {
+    background-color: var(--latte);
+    color: var(--espresso);
+    font-weight: 700;
+}
+
+.precio {
+    color: var(--cafe);
+    font-weight: 700;
+}
+
+.contador {
+    background-color: var(--cafe);
+}
+
+.stock-bajo {
+    background-color: #b3412b;
+}
+
+.stock-ok {
+    background-color: #5b7a3a;
+}
+
+/* Botones */
+.btn-cafe {
+    background-color: var(--cafe);
+    border-color: var(--cafe);
+    color: #fff;
+    font-weight: 700;
+}
+
+.btn-cafe:hover {
+    background-color: var(--espresso);
+    border-color: var(--espresso);
+    color: #fff;
+}
+
+.btn-comprar {
+    background-color: var(--caramelo);
+    border-color: var(--caramelo);
+    color: var(--espresso);
+    font-weight: 700;
+}
+
+.btn-comprar:hover {
+    background-color: #b5764b;
+    color: #fff;
+}
+
+.form-control:focus {
+    border-color: var(--caramelo);
+    box-shadow: 0 0 0 0.2rem rgba(200, 135, 90, 0.25);
+}
+
+/* Aviso flotante */
+.aviso {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    padding: 0.8rem 1.2rem;
+    border-radius: 10px;
+    background-color: var(--espresso);
+    color: #fff;
+    font-weight: 600;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+    opacity: 0;
+    transform: translateY(10px);
+    transition: opacity 0.25s, transform 0.25s;
+    pointer-events: none;
+    z-index: 1000;
+}
+
+.aviso.visible {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.aviso.error {
+    background-color: #b3412b;
+}
+
+.enlace-github {
+    color: var(--cafe);
+    text-decoration: none;
+    font-weight: 600;
+}
