@@ -1,0 +1,16 @@
+id,nombre,precio,cantidad
+1,Espresso,38.0,40
+2,Americano,42.0,40
+3,Cappuccino,50.0,30
+4,Latte,55.0,30
+5,Chocolate,60.0,25
+6,Dirty Chai,65.0,20
+7,Flat white,58.0,25
+8,Caramel macchiato,65.0,20
+9,Galleta de chispas de chocolate,30.0,30
+10,Panqué de plátano,45.0,15
+11,Tarta de queso,70.0,10
+12,Pastel de miel ruso,75.0,8
+13,Pay de manzana,60.0,12
+14,Pastel de zanahoria,65.0,10
+15,Pastel de chocolate,70.0,12
