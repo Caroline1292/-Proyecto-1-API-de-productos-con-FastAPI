@@ -1,9 +1,10 @@
 """
 Titulo: Proyecto tiendita
 Autor: Carolina Ruiz Gudiño
-Descripción: API de la panadería "Caroline's Bakery". Inventario y ventas guardados en
-              archivos CSV, y análisis de ventas con Pandas para el dashboard.
-Fecha: 14-octubre-2026 (Proyecto 3: 15-noviembre-2026)
+Descripción: API de la panadería "Caroline's Bakery". Inventario y ventas del turno
+              en archivos CSV, histórico de millones de ventas en ventas.parquet,
+              análisis con Polars y corte de caja automático con APScheduler.
+Fecha: 14-octubre-2026 (Proyecto 3: 15-noviembre-2026, Proyecto 4: 25-noviembre-2026)
 """
 
 
@@ -15,10 +16,55 @@ import time
 import csv
 import os
 from datetime import datetime
-import pandas as pd
+from contextlib import asynccontextmanager
+
+import polars as pl
+from pydantic import BaseModel, Field
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
 
-app = FastAPI(title="API Caroline's Bakery")
+# ---------------------------------------------------------------------
+# PROYECTO 4: CORTE DE CAJA AUTOMÁTICO 24/7 CON APSCHEDULER
+# ---------------------------------------------------------------------
+# AsyncIOScheduler corre en segundo plano junto a FastAPI (mismo bucle de
+# eventos), así el corte se ejecuta solo sin apagar la API.
+scheduler = AsyncIOScheduler()
+
+
+async def ejecutar_corte_de_caja():
+    # Protegido con el mismo lock de las compras: mientras se hace el corte,
+    # las compras esperan unos milisegundos y no se pierde ninguna venta.
+    async with lock:
+        df_hoy = leer_ventas_csv()
+        if df_hoy.is_empty():
+            print("[Corte de caja] No hay ventas nuevas en el turno.")
+            return
+
+        # 1. Fusionar físicamente las ventas del turno con el histórico
+        if os.path.isfile(ARCHIVO_PARQUET):
+            df_hist = pl.read_parquet(ARCHIVO_PARQUET).cast(ESQUEMA_VENTAS)
+            pl.concat([df_hist, df_hoy]).write_parquet(ARCHIVO_PARQUET)
+        else:
+            df_hoy.write_parquet(ARCHIVO_PARQUET)
+
+        # 2. Vaciar ventas.csv dejando solo los encabezados para el siguiente turno
+        with open(ARCHIVO_VENTAS, "w", newline="", encoding="utf-8") as f:
+            csv.writer(f).writerow(ENCABEZADO_VENTAS)
+
+        print(f"[Corte de caja] {df_hoy.height} ventas archivadas en {ARCHIVO_PARQUET}.")
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Prueba en clase (cada 2 min)
+    scheduler.add_job(ejecutar_corte_de_caja, "interval", minutes=2)
+    # Producción 24/7: scheduler.add_job(ejecutar_corte_de_caja, "cron", hour=23, minute=59)
+    scheduler.start()
+    yield
+    scheduler.shutdown()
+
+
+app = FastAPI(title="API Caroline's Bakery", lifespan=lifespan)
 
 #Prueba asyncio
 @app.get("/prueba-asyncio")
@@ -90,6 +136,21 @@ app.add_middleware(
 
 ARCHIVO_PRODUCTOS = "productos.csv"
 ARCHIVO_VENTAS = "ventas.csv"
+ARCHIVO_PARQUET = "ventas.parquet"
+
+ENCABEZADO_VENTAS = ["id_venta", "fecha", "producto", "precio", "cantidad", "monto_total"]
+
+# Tipos de cada columna. ventas.csv y ventas.parquet deben tener EXACTAMENTE
+# los mismos, si no pl.concat() marca error al unirlos (por ejemplo, si en el
+# CSV un precio "20" se lee como entero y en el Parquet como decimal 20.0).
+ESQUEMA_VENTAS = {
+    "id_venta": pl.Int64,
+    "fecha": pl.Utf8,
+    "producto": pl.Utf8,
+    "precio": pl.Float64,
+    "cantidad": pl.Int64,
+    "monto_total": pl.Float64,
+}
 
 # Candado para que solo una petición a la vez modifique los archivos CSV
 # (comprar, agregar y eliminar leen y reescriben productos.csv).
@@ -116,14 +177,20 @@ def guardar_inventario_csv(productos):
 
 def registrar_venta_csv(producto_nombre: str, precio: float, cantidad: int = 1):
     file_exists = os.path.isfile(ARCHIVO_VENTAS)
+
+    # El id_venta continúa después del histórico: ventas del Parquet + ventas del turno + 1
+    ventas_historicas = 0
+    if os.path.isfile(ARCHIVO_PARQUET):
+        ventas_historicas = pl.scan_parquet(ARCHIVO_PARQUET).select(pl.len()).collect().item()
+
     with open(ARCHIVO_VENTAS, mode="a", newline="", encoding="utf-8") as file:
         writer = csv.writer(file)
         if not file_exists:
-            writer.writerow(["id_venta", "fecha", "producto", "precio", "cantidad", "monto_total"])
-            nuevo_id = 1
+            writer.writerow(ENCABEZADO_VENTAS)
+            nuevo_id = ventas_historicas + 1
         else:
             with open(ARCHIVO_VENTAS, "r", encoding="utf-8") as f:
-                nuevo_id = sum(1 for line in f)
+                nuevo_id = ventas_historicas + sum(1 for line in f)
 
         fecha_actual = datetime.now().strftime("%Y-%m-%d %H:%M")
         monto_total = precio*cantidad
@@ -162,9 +229,17 @@ async def getProducto(producto_id: int):
     )
 
 
+#Modelo de Pydantic: así debe venir un producto nuevo.
+#Si falta un campo o el precio no es mayor a 0, FastAPI responde 422 sin entrar a la función.
+class crearProducto(BaseModel):
+    nombre: str = Field(..., min_length=1, description="Nombre del producto")
+    precio: float = Field(..., gt=0, description="Precio del producto")
+    cantidad: int = Field(..., ge=0, description="Stock del producto")
+
+
 #POST Agrega producto a mi inventario (agrega una fila a productos.csv)
 @app.post("/productos")
-async def addProducto(producto: dict):
+async def addProducto(producto: crearProducto):
     try:
         async with lock:
             inventario = cargar_inventario_csv()
@@ -172,9 +247,9 @@ async def addProducto(producto: dict):
             nuevo_id = max([p["id"] for p in inventario], default=0) + 1
             nuevo_producto = {
                 "id": nuevo_id,
-                "nombre": producto["nombre"],
-                "precio": float(producto["precio"]),
-                "cantidad": int(producto["cantidad"])
+                "nombre": producto.nombre,
+                "precio": producto.precio,
+                "cantidad": producto.cantidad
             }
 
             inventario.append(nuevo_producto)
@@ -265,22 +340,39 @@ async def comprarProducto(producto_id: int):
 
 
 # ---------------------------------------------------------------------
-# PROYECTO 3: ENDPOINTS ANALÍTICOS CON PANDAS (para el dashboard)
+# PROYECTO 4: ANÁLISIS CON POLARS (histórico Parquet + ventas del turno)
 # ---------------------------------------------------------------------
-def cargar_ventas_df():
-    # Si todavía no hay ventas, regresamos un DataFrame vacío con las columnas
-    if not os.path.exists(ARCHIVO_VENTAS):
-        return pd.DataFrame(columns=["id_venta", "fecha", "producto", "precio", "cantidad", "monto_total"])
-    return pd.read_csv(ARCHIVO_VENTAS)
+def leer_ventas_csv():
+    # Ventas del turno actual. Si el CSV no existe o solo tiene encabezados,
+    # regresa una tabla vacía con las mismas columnas.
+    if not os.path.isfile(ARCHIVO_VENTAS):
+        return pl.DataFrame(schema=ESQUEMA_VENTAS)
+    return pl.read_csv(ARCHIVO_VENTAS, schema=ESQUEMA_VENTAS)
 
 
-#GET Indicadores simples (KPIs) para las tarjetas del dashboard
-@app.get("/dashboard/kpis")
-async def getKpis():
+def obtener_lazy_ventas():
+    fuentes = []
+    if os.path.isfile(ARCHIVO_PARQUET):
+        # scan_parquet: prepara la lectura del histórico masivo (aún no lee nada)
+        fuentes.append(pl.scan_parquet(ARCHIVO_PARQUET).cast(ESQUEMA_VENTAS))
+
+    if os.path.isfile(ARCHIVO_VENTAS):
+        with open(ARCHIVO_VENTAS, encoding="utf-8") as f:
+            if sum(1 for _ in f) > 1:
+                # scan_csv: suma las ventas nuevas del turno si el CSV tiene datos
+                fuentes.append(pl.scan_csv(ARCHIVO_VENTAS, schema=ESQUEMA_VENTAS))
+
+    # pl.concat: une ambas fuentes en una sola vista virtual (solo en RAM,
+    # ningún archivo se modifica)
+    return pl.concat(fuentes) if fuentes else None
+
+
+#GET Indicadores (KPIs) para las tarjetas del dashboard
+@app.get("/api/analisis/kpis")
+async def obtener_kpis():
     try:
-        df_ventas = cargar_ventas_df()
-
-        if df_ventas.empty:
+        lazy_df = obtener_lazy_ventas()
+        if lazy_df is None:
             return {
                 "ingresos_totales": 0,
                 "total_transacciones": 0,
@@ -289,20 +381,29 @@ async def getKpis():
                 "unidades_producto_estrella": 0
             }
 
-        ingresos_totales = df_ventas["monto_total"].sum()
-        total_transacciones = df_ventas["id_venta"].count()
-        ticket_promedio = df_ventas["monto_total"].mean()
+        # .collect() ejecuta la consulta usando todos los núcleos del procesador
+        resumen = lazy_df.select(
+            pl.col("monto_total").sum().alias("ingresos_totales"),
+            pl.len().alias("total_transacciones"),
+            pl.col("monto_total").mean().alias("ticket_promedio"),
+        ).collect().to_dicts()[0]
 
-        # Producto más comprado (por unidades vendidas)
-        unidades_por_producto = df_ventas.groupby("producto")["cantidad"].sum()
-        producto_estrella = unidades_por_producto.idxmax()
+        estrella = (
+            lazy_df
+            .group_by("producto")
+            .agg(pl.col("cantidad").sum())
+            .sort("cantidad", descending=True)
+            .limit(1)
+            .collect()
+            .to_dicts()[0]
+        )
 
         return {
-            "ingresos_totales": round(float(ingresos_totales), 2),
-            "total_transacciones": int(total_transacciones),
-            "ticket_promedio": round(float(ticket_promedio), 2),
-            "producto_estrella": producto_estrella,
-            "unidades_producto_estrella": int(unidades_por_producto.max())
+            "ingresos_totales": round(resumen["ingresos_totales"], 2),
+            "total_transacciones": resumen["total_transacciones"],
+            "ticket_promedio": round(resumen["ticket_promedio"], 2),
+            "producto_estrella": estrella["producto"],
+            "unidades_producto_estrella": estrella["cantidad"]
         }
     except Exception as error:
         raise HTTPException(
@@ -311,48 +412,55 @@ async def getKpis():
         )
 
 
-#GET Serie para gráfica: ingresos y unidades vendidas por producto
-@app.get("/dashboard/ventas-por-producto")
-async def getVentasPorProducto():
+#GET Productos más vendidos (para la gráfica de barras)
+@app.get("/api/analisis/mas-vendidos")
+async def obtener_mas_vendidos():
     try:
-        df_ventas = cargar_ventas_df()
-        if df_ventas.empty:
+        lazy_df = obtener_lazy_ventas()
+        if lazy_df is None:
             return []
 
-        ventas_por_producto = (
-            df_ventas.groupby("producto")[["monto_total", "cantidad"]]
-            .sum()
-            .reset_index()
-            .sort_values(by="monto_total", ascending=False)
+        df_agrupado = (
+            lazy_df
+            .group_by("producto")
+            .agg(pl.col("monto_total").sum(), pl.col("cantidad").sum())
+            .sort("monto_total", descending=True)
+            .collect()
         )
-        return ventas_por_producto.to_dict(orient="records")
+        return df_agrupado.to_dicts()
     except Exception as error:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error al agrupar ventas por producto: {str(error)}"
+            detail=f"Error al obtener los más vendidos: {str(error)}"
         )
 
 
-#GET Serie para gráfica: evolución de ingresos por fecha (día)
-@app.get("/dashboard/ventas-por-fecha")
-async def getVentasPorFecha():
+#GET Ingresos por mes (para la gráfica de líneas)
+@app.get("/api/analisis/ventas-por-mes")
+async def obtener_ventas_por_mes():
     try:
-        df_ventas = cargar_ventas_df()
-        if df_ventas.empty:
+        lazy_df = obtener_lazy_ventas()
+        if lazy_df is None:
             return []
 
-        # Nos quedamos solo con el día (sin la hora) para agrupar
-        df_ventas["dia"] = pd.to_datetime(df_ventas["fecha"]).dt.strftime("%Y-%m-%d")
-
-        ventas_por_fecha = (
-            df_ventas.groupby("dia")["monto_total"]
-            .sum()
-            .reset_index()
-            .sort_values(by="dia")
+        df_mes = (
+            lazy_df
+            .with_columns(pl.col("fecha").str.slice(0, 7).alias("mes"))   # "2026-11-25 10:30" -> "2026-11"
+            .group_by("mes")
+            .agg(pl.col("monto_total").sum())
+            .sort("mes")
+            .collect()
         )
-        return ventas_por_fecha.to_dict(orient="records")
+        return df_mes.to_dicts()
     except Exception as error:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error al agrupar ventas por fecha: {str(error)}"
+            detail=f"Error al agrupar ventas por mes: {str(error)}"
         )
+
+
+#POST Ejecutar el corte de caja a mano (útil para la demostración en clase)
+@app.post("/api/corte-de-caja")
+async def corte_manual():
+    await ejecutar_corte_de_caja()
+    return {"mensaje": "Corte de caja ejecutado"}
