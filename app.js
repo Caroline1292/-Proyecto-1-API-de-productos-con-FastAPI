@@ -1,5 +1,5 @@
 const API_URL = "http://127.0.0.1:8000/productos";
-const DASHBOARD_URL = "http://127.0.0.1:8000/dashboard";
+const ANALISIS_URL = "http://127.0.0.1:8000/api/analisis";
 
 // Selección de Elementos del DOM
 const formProducto = document.getElementById("formProducto");
@@ -28,6 +28,13 @@ function mostrarAviso(mensaje, esError = false) {
     aviso.classList.toggle("error", esError);
     aviso.classList.add("visible");
     setTimeout(() => aviso.classList.remove("visible"), 2500);
+}
+
+// Formato corto para los ejes de las gráficas: 2500000 -> $2.5M, 85000 -> $85K
+function formatoCorto(valor) {
+    if (valor >= 1000000) return "$" + (valor / 1000000).toFixed(1) + "M";
+    if (valor >= 1000) return "$" + (valor / 1000).toFixed(0) + "K";
+    return "$" + valor;
 }
 
 // Formato de dinero: 1234.5 -> $1,234.50
@@ -153,14 +160,15 @@ async function eliminarProducto(id_producto, nombre){
 }
 
 
-// 5. Dashboard: KPIs y gráficas (datos calculados con Pandas en la API)
+// 5. Dashboard: KPIs y gráficas (datos calculados con Polars en la API,
+//    sumando el histórico de ventas.parquet + las ventas del turno en ventas.csv)
 async function cargarDashboard() {
     try {
         // Pedimos los tres endpoints al mismo tiempo
         const [resKpis, resProductos, resFechas] = await Promise.all([
-            fetch(DASHBOARD_URL + "/kpis"),
-            fetch(DASHBOARD_URL + "/ventas-por-producto"),
-            fetch(DASHBOARD_URL + "/ventas-por-fecha")
+            fetch(ANALISIS_URL + "/kpis"),
+            fetch(ANALISIS_URL + "/mas-vendidos"),
+            fetch(ANALISIS_URL + "/ventas-por-mes")
         ]);
 
         const kpis = await resKpis.json();
@@ -177,11 +185,11 @@ async function cargarDashboard() {
 
 function mostrarKpis(kpis) {
     document.getElementById("kpiIngresos").textContent = formatoDinero(kpis.ingresos_totales);
-    document.getElementById("kpiTransacciones").textContent = kpis.total_transacciones;
+    document.getElementById("kpiTransacciones").textContent = Number(kpis.total_transacciones).toLocaleString("es-MX");
     document.getElementById("kpiTicket").textContent = formatoDinero(kpis.ticket_promedio);
     document.getElementById("kpiEstrella").textContent = kpis.producto_estrella;
     document.getElementById("kpiEstrellaUnidades").textContent =
-        kpis.unidades_producto_estrella > 0 ? `${kpis.unidades_producto_estrella} unidades vendidas` : "";
+        kpis.unidades_producto_estrella > 0 ? `${Number(kpis.unidades_producto_estrella).toLocaleString("es-MX")} unidades vendidas` : "";
 }
 
 // Gráfica de barras: ingresos por producto
@@ -211,18 +219,18 @@ function dibujarGraficaProductos(datos) {
                 legend: { display: false },
                 tooltip: {
                     callbacks: {
-                        label: (item) => `${formatoDinero(item.raw)} · ${datos[item.dataIndex].cantidad} unidades`
+                        label: (item) => `${formatoDinero(item.raw)} · ${Number(datos[item.dataIndex].cantidad).toLocaleString("es-MX")} unidades`
                     }
                 }
             },
             scales: {
-                x: { ticks: { callback: (valor) => "$" + valor } }
+                x: { ticks: { callback: (valor) => formatoCorto(valor) } }
             }
         }
     });
 }
 
-// Gráfica de líneas: ingresos por día
+// Gráfica de líneas: ingresos por mes
 function dibujarGraficaFechas(datos) {
     if (graficaFechas) {
         graficaFechas.destroy();
@@ -232,9 +240,9 @@ function dibujarGraficaFechas(datos) {
     graficaFechas = new Chart(contexto, {
         type: "line",
         data: {
-            labels: datos.map(d => d.dia),
+            labels: datos.map(d => d.mes),
             datasets: [{
-                label: "Ingresos del día ($)",
+                label: "Ingresos del mes ($)",
                 data: datos.map(d => d.monto_total),
                 borderColor: COLOR_AZUL,
                 backgroundColor: "rgba(143, 168, 207, 0.2)",
@@ -253,7 +261,7 @@ function dibujarGraficaFechas(datos) {
                 }
             },
             scales: {
-                y: { beginAtZero: true, ticks: { callback: (valor) => "$" + valor } }
+                y: { beginAtZero: true, ticks: { callback: (valor) => formatoCorto(valor) } }
             }
         }
     });

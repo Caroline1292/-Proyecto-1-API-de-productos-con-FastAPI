@@ -18,3 +18,5 @@ desktop.ini
 # Archivos temporales
 *.log
 *.tmp
+# Histórico masivo: se genera con "python generar_parquet.py"
+ventas.parquet

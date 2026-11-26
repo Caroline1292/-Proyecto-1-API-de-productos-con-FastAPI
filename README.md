@@ -3,7 +3,7 @@
 Proyecto de **Programación IV**: sistema web de una panadería y cafetería con API en **FastAPI**, persistencia en archivos **CSV**, análisis de ventas con **Pandas** y dashboard con **Chart.js**.
 
 **Autora:** Carolina Ruiz Gudiño
-**Profesor:** Diego Ayala
+**Profesor:** Diego Alberto Ayala Vazquez
 
 ## Funcionalidades
 
